@@ -8,7 +8,7 @@ from src.database.dependencies import get_uow
 
 
 async def get_account_service(
-    uow: IUnitOfWork = Depends(get_uow)
+    uow: Annotated[IUnitOfWork, Depends(get_uow)]
 ) -> AccountService:
     return AccountService(uow)
 
