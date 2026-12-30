@@ -1,17 +1,18 @@
 import uuid
 
-from fastapi import APIRouter, Response, Query
+from fastapi import APIRouter, Query, Response
 
 from src.accounts.dependencies import AccountServiceDep
 from src.accounts.schemas import (
-    AccountRead, AccountCreate, AccountUpdate, AccountCheckResponse
+    AccountCheckResponse, AccountCreate, AccountMutationRead, AccountRead, 
+    AccountUpdate
 )
 from src.auth.dependencies import CurrentUserID
 
 router = APIRouter()
 
-@router.post("/check_before_creation", response_model=AccountCheckResponse)
-async def check_before_creation(
+@router.post("/check_before_mutation", response_model=AccountCheckResponse)
+async def check_before_mutation(
     account: AccountCreate,
     service: AccountServiceDep,
     user_id: CurrentUserID
@@ -29,13 +30,17 @@ async def restore_account(
 ):
     return await service.restore(account_id, user_id)
 
-@router.post("/", response_model=AccountRead)
+@router.post("/", response_model=AccountMutationRead)
 async def create_account(
     account: AccountCreate,
     service: AccountServiceDep,
     user_id: CurrentUserID
 ):
-    return await service.create(account, user_id)
+    created_account, operation = await service.create(account, user_id)
+
+    return AccountMutationRead.model_validate(
+        {**created_account.__dict__, "operation": operation}
+    )
 
 @router.get("/", response_model=list[AccountRead])
 async def get_accounts(
@@ -45,14 +50,18 @@ async def get_accounts(
 ):
     return await service.get_all(user_id, is_active=active)
 
-@router.patch("/{account_id}", response_model=AccountRead)
+@router.patch("/{account_id}", response_model=AccountMutationRead)
 async def update_account(
     account_id: uuid.UUID,
     account_update: AccountUpdate,
     service: AccountServiceDep,
     user_id: CurrentUserID
 ):
-    return await service.update(account_id, account_update, user_id)
+    updated_account, operation = await service.update(account_id, account_update, user_id)
+
+    return AccountMutationRead.model_validate(
+        {**updated_account.__dict__, "operation": operation}
+    )
 
 @router.delete("/{account_id}")
 async def delete_account(
@@ -60,5 +69,8 @@ async def delete_account(
     service: AccountServiceDep,
     user_id: CurrentUserID
 ):
-    await service.delete(account_id, user_id)
-    return Response(status_code=204)
+    deleted = await service.delete(account_id, user_id)
+
+    if deleted:
+        return Response(status_code=204)
+    return Response(status_code=200)

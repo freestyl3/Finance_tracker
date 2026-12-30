@@ -2,14 +2,17 @@ import uuid
 from decimal import Decimal
 from typing import override
 
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.repository.scoped import UserScopedRepository
-from src.core.enums import RepoAction
+from src.accounts.exceptions import (
+    AccountAlreadyExistsError, AccountNotFoundError
+)
 from src.accounts.models import Account
 from src.common.enums import Currency
-from src.accounts.exceptions import AccountAlreadyExistsError, AccountNotFoundError
+from src.core.enums import RepoAction
+from src.core.repository.scoped import UserScopedRepository
+
 
 class AccountRepository(UserScopedRepository[Account]):
     def __init__(self, session: AsyncSession):
@@ -17,16 +20,14 @@ class AccountRepository(UserScopedRepository[Account]):
 
     @override
     def _map_integrity_error(self, repo_action: RepoAction) -> Exception:
-        if repo_action == RepoAction.CREATE:
-            return AccountAlreadyExistsError()
-        elif repo_action == RepoAction.UPDATE:
+        if repo_action in (RepoAction.CREATE, RepoAction.UPDATE):
             return AccountAlreadyExistsError()
         return super()._map_integrity_error(repo_action)
-    
+
     @override
     def _not_found(self) -> Exception:
         return AccountNotFoundError()
-    
+
     async def update_balance(
             self,
             account_id: uuid.UUID,

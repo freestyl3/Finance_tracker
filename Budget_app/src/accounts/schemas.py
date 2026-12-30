@@ -1,10 +1,13 @@
-from decimal import Decimal
 import uuid
-from typing import Literal
+from decimal import Decimal
+from typing import TYPE_CHECKING, Literal
 
-from pydantic import Field, ConfigDict, BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.accounts.models import AccountType, Currency
+
+if TYPE_CHECKING:
+    from src.operations.schemas import OperationRead
 
 class AccountRead(BaseModel):
     id: uuid.UUID
@@ -16,11 +19,23 @@ class AccountRead(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    @field_validator("balance", mode="after")
+    @classmethod
+    def quantize_balance(cls, v: Decimal) -> Decimal:
+        return v.quantize(Decimal("0.01"))
+
+class AccountMutationRead(AccountRead):
+    operation: "OperationRead | None" = None
+
+from src.operations.schemas import OperationRead
+
+AccountMutationRead.model_rebuild()
+
 class AccountCreate(BaseModel):
     name: str = Field(max_length=255, description="Название счета")
     balance: Decimal | None = Field(
         validation_alias="start_balance",
-        default=0.0
+        default=Decimal("0.00")
     )
     type: AccountType = Field(description="Тип счета")
     currency: Currency = Field(description="Валюта счета")

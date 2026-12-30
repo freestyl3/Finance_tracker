@@ -1,11 +1,16 @@
-from decimal import Decimal
 import uuid
+from decimal import Decimal
+from typing import TYPE_CHECKING
 
-from sqlalchemy.orm import mapped_column, Mapped, relationship
-from sqlalchemy import String, ForeignKey, UniqueConstraint, Numeric, Index, Column
+from sqlalchemy import Column, ForeignKey, Index, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.database.base import Base
 from src.common.enums import AccountType, Currency
+from src.database.base import Base
+
+if TYPE_CHECKING:
+    from src.auth.models import User
+    from src.operations.models import Operation
 
 class Account(Base):
     name: Mapped[str] = mapped_column(String(255))
